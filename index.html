@@ -151,15 +151,16 @@ function submit(){
   const name=$("#fName").value.trim(), phone=$("#fPhone").value.trim(), digits=phone.replace(/\D/g,"");
   if(!name){ $("#err").textContent="Вкажіть ім'я"; return; }
   if(digits.length<10){ $("#err").textContent="Вкажіть номер телефону повністю"; return; }
-  let t = "";
+  let t = "", ts = 0;
   if(when==="time"){
     t = ($("#fTime")?.value||"").trim();
     if(!t){ $("#err").textContent="Оберіть час, на який заберете замовлення"; return; }
     const [h,m]=t.split(":").map(Number), now=new Date(), mins=h*60+m-(now.getHours()*60+now.getMinutes());
     if(pickDay===0 && mins<20){ $("#err").textContent="Оберіть час щонайменше через 20 хвилин від зараз"; return; }
+    const dt=new Date(); dt.setDate(dt.getDate()+pickDay); dt.setHours(h,m,0,0); ts=dt.getTime();
     t = days()[pickDay].label + ", " + t;
   }
-  const payload = JSON.stringify({t,i:Object.entries(cart).map(([k,q])=>{const [id,v]=k.split(":");return [id,+v,q];}),
+  const payload = JSON.stringify({t,ts,i:Object.entries(cart).map(([k,q])=>{const [id,v]=k.split(":");return [id,+v,q];}),
                                   n:name, p:phone, c:$("#fCom").value.trim().slice(0,300)});
   storeSaved(name, phone);
   if(inTg && tg.sendData){ tg.sendData(payload); }   // бот отримає замовлення, вікно закриється
