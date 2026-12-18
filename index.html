@@ -46,6 +46,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:12px 0 5px}
 input,textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:12px;font:inherit}
 input:focus,textarea:focus{outline:none;border-color:var(--gold)}
 .note{background:var(--card);border-radius:12px;padding:12px;color:var(--muted);font-size:13px;margin-top:14px}
+.days{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px}.days button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:12px;padding:7px 10px;display:flex;flex-direction:column;align-items:center;min-width:64px;font:inherit}.days button b{font-size:13px}.days button span{font-size:11px}.days button.on{background:var(--gold);border-color:var(--gold);color:#1a1205}
 .err{color:#ff6b5e;font-size:13px;min-height:18px;margin-top:6px}
 .back{border:0;background:none;color:var(--gold);font-size:15px;padding:0;margin-top:8px}
 .empty{color:var(--muted);text-align:center;padding:40px 0}
@@ -64,7 +65,7 @@ if (tg) { tg.ready(); tg.expand(); try{tg.setHeaderColor("#0d0d0d");tg.setBackgr
 
 const cart = {};          // "id:v" -> qty
 const sel = {};           // id -> chosen variant
-let cat = "pizza", view = "menu", when = "asap", pickTime = "";
+let cat = "pizza", view = "menu", when = "asap", pickTime = "", pickDay = 0;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const haptic = () => { try{ tg.HapticFeedback.impactOccurred("light"); }catch(e){} };
@@ -114,12 +115,17 @@ function renderCart(){
     <label>Телефон</label><input id="fPhone" type="tel" autocomplete="tel" placeholder="0671234567" value="${esc(phone)}">
     <label>Коли заберете</label>
     <div class="seg"><button class="${when==="asap"?"on":""}" onclick="setWhen('asap')">Якнайшвидше</button><button class="${when==="time"?"on":""}" onclick="setWhen('time')">На певний час</button></div>
-    ${when==="time"?`<input id="fTime" type="time" style="margin-top:8px" value="${esc(pickTime)}" onchange="pickTime=this.value">`:""}
+    ${when==="time"?`<div class="days">${days().map((d,i)=>`<button class="${i===pickDay?"on":""}" onclick="pickDay=${i};renderCart()"><b>${d.top}</b><span>${d.bot}</span></button>`).join("")}</div>
+    <input id="fTime" type="time" style="margin-top:8px" value="${esc(pickTime)}" onchange="pickTime=this.value">`:""}
     <label>Коментар (необов'язково)</label><textarea id="fCom" rows="2" placeholder="Наприклад: заберу о 19:30">${esc(com)}</textarea>
     <div class="err" id="err"></div>
     <div class="note">🏃 Самовивіз · 💵 оплата при отриманні</div>
     <button class="back" onclick="showMenu()">← Додати ще</button>`;
 }
+const WD=["нд","пн","вт","ср","чт","пт","сб"];
+function days(){ const r=[]; for(let i=0;i<7;i++){ const d=new Date(); d.setDate(d.getDate()+i);
+  const dm=String(d.getDate()).padStart(2,"0")+"."+String(d.getMonth()+1).padStart(2,"0");
+  r.push({top:i===0?"Сьогодні":i===1?"Завтра":WD[d.getDay()][0].toUpperCase()+WD[d.getDay()][1], bot:dm, label:(i===0?"сьогодні":i===1?"завтра":WD[d.getDay()])+" "+dm}); } return r; }
 function setWhen(w){ when=w; renderCart(); if(w==="time") setTimeout(()=>$("#fTime")?.focus(),50); }
 function showMenu(){ view="menu"; $("#cart").hidden=true; $("#menuView").hidden=false; renderList(); updateBar(); try{tg.BackButton.hide();}catch(e){} }
 function showCart(){ view="cart"; $("#menuView").hidden=true; $("#cart").hidden=false; renderCart(); updateBar(); window.scrollTo(0,0); try{tg.BackButton.show();}catch(e){} }
@@ -139,7 +145,8 @@ function submit(){
     t = ($("#fTime")?.value||"").trim();
     if(!t){ $("#err").textContent="Оберіть час, на який заберете замовлення"; return; }
     const [h,m]=t.split(":").map(Number), now=new Date(), mins=h*60+m-(now.getHours()*60+now.getMinutes());
-    if(mins<20){ $("#err").textContent="Оберіть час щонайменше через 20 хвилин від зараз"; return; }
+    if(pickDay===0 && mins<20){ $("#err").textContent="Оберіть час щонайменше через 20 хвилин від зараз"; return; }
+    t = days()[pickDay].label + ", " + t;
   }
   const payload = JSON.stringify({t,i:Object.entries(cart).map(([k,q])=>{const [id,v]=k.split(":");return [id,+v,q];}),
                                   n:name, p:phone, c:$("#fCom").value.trim().slice(0,300)});
