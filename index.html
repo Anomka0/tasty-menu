@@ -67,6 +67,17 @@ const cart = {};          // "id:v" -> qty
 const sel = {};           // id -> chosen variant
 let cat = "pizza", view = "menu", when = "asap", pickTime = "", pickDay = 0;
 const $ = s => document.querySelector(s);
+// Запам'ятовуємо ім'я і телефон клієнта (Telegram CloudStorage, або пам'ять браузера)
+let saved = {name:"", phone:""};
+function loadSaved(){
+  try{ const ls=JSON.parse(localStorage.getItem("tasty_client")||"{}"); saved={...saved,...ls}; }catch(e){}
+  try{ tg.CloudStorage.getItems(["name","phone"],(err,v)=>{ if(!err&&v){ if(v.name) saved.name=v.name; if(v.phone) saved.phone=v.phone; } }); }catch(e){}
+}
+function storeSaved(name,phone){
+  try{ localStorage.setItem("tasty_client",JSON.stringify({name,phone})); }catch(e){}
+  try{ tg.CloudStorage.setItem("name",name); tg.CloudStorage.setItem("phone",phone); }catch(e){}
+}
+loadSaved();
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const haptic = () => { try{ tg.HapticFeedback.impactOccurred("light"); }catch(e){} };
 const total = () => Object.entries(cart).reduce((s,[k,q]) => { const [id,v]=k.split(":"); return s + DATA.items[id].variants[v][1]*q; }, 0);
@@ -103,8 +114,8 @@ function chg(key,d){
 function renderCart(){
   const keys = Object.keys(cart);
   if(!keys.length){ $("#cart").innerHTML = `<h2>Кошик</h2><div class="empty">Кошик порожній 🍕</div><button class="back" onclick="showMenu()">← До меню</button>`; return; }
-  const name = $("#fName")?.value ?? (tg?.initDataUnsafe?.user?.first_name || "");
-  const phone = $("#fPhone")?.value ?? "", com = $("#fCom")?.value ?? "";
+  const name = $("#fName")?.value ?? (saved.name || tg?.initDataUnsafe?.user?.first_name || "");
+  const phone = $("#fPhone")?.value ?? saved.phone, com = $("#fCom")?.value ?? "";
   $("#cart").innerHTML = `<h2>Кошик</h2>` + keys.map(k=>{
       const [id,v]=k.split(":"), it=DATA.items[id], [lab,pr]=it.variants[v];
       return `<div class="line"><div class="t"><div>${esc(it.title)}</div><div>${esc(lab)}${lab?" · ":""}${pr} грн</div></div>
@@ -150,6 +161,7 @@ function submit(){
   }
   const payload = JSON.stringify({t,i:Object.entries(cart).map(([k,q])=>{const [id,v]=k.split(":");return [id,+v,q];}),
                                   n:name, p:phone, c:$("#fCom").value.trim().slice(0,300)});
+  storeSaved(name, phone);
   if(inTg && tg.sendData){ tg.sendData(payload); }   // бот отримає замовлення, вікно закриється
   else { alert("Відкрийте меню через кнопку в Telegram-боті, щоб оформити замовлення."); }
 }
